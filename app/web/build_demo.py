@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ def build(out: Path) -> Path:
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/static/app.css', 'href="app.css').replace('src="/static/app.js', 'src="app.js')
     html = html.replace('<script src="app.js', '<script src="demo.js" defer></script>\n  <script src="app.js', 1)
-    html = html.replace("<title>Express — продавцы ответят сами</title>", "<title>Express — демо</title>")
+    html = re.sub(r"<title>.*?</title>", "<title>Круиз — демо</title>", html, count=1)
     (out / "index.html").write_text(html, encoding="utf-8")
     shutil.copy(ROOT / "static" / "app.css", out / "app.css")
     shutil.copy(ROOT / "static" / "app.js", out / "app.js")

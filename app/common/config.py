@@ -32,7 +32,7 @@ class Config:
     web_media_dir: str = "web_media"
     web_host: str = "127.0.0.1"
     web_port: int = 8080
-    web_brand: str = "Express"
+    web_brand: str = "Круиз"
     web_admin_tg: str = ""              # @username админа для восстановления пароля
     web_reg_ip_cooldown_days: int = 7   # одна регистрация с одного IP раз в N дней (0 — выкл)
     web_requests_per_day: int = 30
@@ -65,7 +65,7 @@ def load_config(*, require_links: bool = False, require_express: bool = False, r
         or str(Path(os.getenv("DB_PATH", "bot_data.sqlite3").strip()).resolve().parent / "web_media"),
         web_host=os.getenv("WEB_HOST", "127.0.0.1").strip(),
         web_port=int(os.getenv("WEB_PORT", "8080")),
-        web_brand=os.getenv("WEB_BRAND", "Express").strip() or "Express",
+        web_brand=os.getenv("WEB_BRAND", "Круиз").strip() or "Круиз",
         web_admin_tg=os.getenv("WEB_ADMIN_TG", "").strip().lstrip("@"),
         web_reg_ip_cooldown_days=int(os.getenv("WEB_REG_IP_COOLDOWN_DAYS", "7")),
         web_requests_per_day=int(os.getenv("WEB_REQUESTS_PER_DAY", "30")),

@@ -7,56 +7,54 @@
    =================================================================== */
 (() => {
   const DEMO_LOGIN = "demo", DEMO_PASS = "demo123", RESET_CODE = "DEMO2026", COOLDOWN_DAYS = 7;
-  const KEY = "express-demo-v1";
+  const KEY = "kruiz-demo-v2";
   const now = () => Date.now();
   const iso = (t) => new Date(t).toISOString();
   const MIN = 60e3;
 
-  /* --------------------------- хранилище (память + localStorage, если доступен) */
   let db = null;
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }
-  function load() { try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+  const load = () => { try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; } };
 
-  /* --------------------------- генератор «продавцов» */
+  /* --------------------------- «продавцы» */
   const SELLERS = [
-    { u: "kles_shop", n: "Магазин «Клёш»" },
-    { u: "denim_avenue", n: null },
-    { u: "olya_vtg", n: "Оля Винтаж" },
-    { u: null, n: "Артём" },
-    { u: "street_drop", n: "Street Drop" },
-    { u: "resale_msk", n: "Resale MSK" },
-    { u: "sneakerhead77", n: "Дима | Sneakerhead" },
-    { u: "apple_msk", n: "Apple MSK" },
+    { u: "opt_roznica", n: "Опт & Розница" },
+    { u: "sklad24_shop", n: "Склад 24" },
+    { u: "market365_shop", n: "Маркет 365" },
+    { u: null, n: "Ахмед" },
+    { u: "elena_tovary", n: "Елена | Товары" },
+    { u: "fresh_market", n: "Fresh Market" },
+    { u: "gadget_store", n: "Gadget Store" },
+    { u: "best_price_bot", n: null },
   ];
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const money = (v) => String(Math.round(v / 100) * 100).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const spaced = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const round = (v) => (v >= 1000 ? Math.round(v / 100) * 100 : v >= 100 ? Math.round(v / 10) * 10 : Math.round(v));
   const phone = () => `+7 (9${rnd(10, 99)}) ${rnd(100, 999)}-${rnd(10, 99)}-${rnd(10, 99)}`;
   const phone8 = () => `8 9${rnd(10, 99)} ${rnd(100, 999)} ${rnd(10, 99)} ${rnd(10, 99)}`;
-  function basePrice(q) {
-    let h = 0; for (const c of q.toLowerCase()) h = (h * 33 + c.charCodeAt(0)) % 100000;
-    const m = q.match(/до\s?(\d+)\s?(к|k|тыс)/i);
-    if (m) return Number(m[1]) * 1000 * 0.85;
-    return 2500 + (h % 22) * 900;
+  function base(q) {
+    let h = 0; for (const c of q.toLowerCase()) h = (h * 33 + c.charCodeAt(0)) % 100003;
+    return Math.round(100 * Math.pow(10, (h % 1000) / 400)); // 100 … ~30 000
   }
+  const num = (v) => (Math.random() < 0.5 ? spaced(round(v)) : String(round(v)));
+  const short = (v) => (v >= 1000 && Math.random() < 0.6 ? `${Math.round(v / 1000)}к` : num(v));
   const TEMPLATES = [
-    (q, s, p) => `Есть в наличии ✅ ${money(p)} ₽, доставка СДЭК 1–2 дня.\nПишите ${s.u ? "@" + s.u : "в личку"} или звоните ${phone()}`,
-    (q, s, p) => `Под заказ 5–7 дней, ${money(p * 0.9)}р. Пришлю фото перед отправкой.\nФото и замеры: https://${(s.u || "shop").replace(/_/g, "-")}.ru/item/${rnd(100, 999)}`,
-    (q, s, p) => `Привет! Есть 2 варианта: ${money(p * 0.8)} ₽ (б/у, отличное) и ${money(p * 1.15)} ₽ (новое).\nWhatsApp: ${phone8()}`,
-    (q, s, p) => `Могу отдать сегодня, Москва м. Курская 🔥 ${money(p * 0.95)} руб.\nВесь каталог: t.me/${(s.u || "vtg")}_catalog`,
-    (q, s, p) => `Есть похожее, скину фото. Цена ${Math.round(p / 1000)}к, торг уместен.\nПочта: ${(s.u || "artem.shop")}@mail.ru`,
+    (s, v) => `Есть в наличии ✅ ${num(v)}. Отправка сегодня.\nПишите ${s.u ? "@" + s.u : "в личку"} или звоните ${phone()}`,
+    (s, v) => `Привет! Есть, ${num(v)}. Могу привезти завтра.\nWhatsApp: ${phone8()}`,
+    (s, v) => `Есть, цена ${short(v)}. Фото и наличие: https://${(s.u || "sklad").replace(/_/g, "-")}.shop/catalog`,
+    (s, v) => `Есть оптом и в розницу, от ${num(v * 0.85)}.\nКаталог: t.me/${(s.u || "opt")}_catalog`,
+    (s, v) => `Под заказ 2–3 дня, ${num(v * 0.92)}.\nПочта для связи: ${(s.u || "sales.shop")}@mail.ru`,
   ];
   function scheduleReplies(req) {
     const sellers = [...SELLERS].sort(() => Math.random() - 0.5).slice(0, rnd(3, 4));
     const tpls = [...TEMPLATES].sort(() => Math.random() - 0.5);
-    const p = basePrice(req.text);
+    const v = base(req.text);
     let t = req.created + 1500;
     req.scheduled = sellers.map((s, i) => {
       t += rnd(2000, 5000);
-      return { at: t, operator_username: s.u, operator_name: s.n, text: tpls[i % tpls.length](req.text, s, p * (0.8 + Math.random() * 0.5)) };
+      return { at: t, operator_username: s.u, operator_name: s.n, text: tpls[i % tpls.length](s, v * (0.8 + Math.random() * 0.45)) };
     });
   }
-  /** Переносит «пришедшие» ответы из расписания в список ответов. */
   function materialize(req) {
     if (req.status === "pending" && now() - req.created > 1200) { req.status = "sent"; req.sent = req.created + 1200; }
     if (req.status !== "sent" || !req.scheduled) return;
@@ -68,26 +66,29 @@
   }
 
   function seed() {
-    db = { seq: 0, reqSeq: 0, session: null, lastReg: null, users: { [DEMO_LOGIN]: { password: DEMO_PASS, created: now() - 9 * 86400e3 } }, requests: [] };
-    const add = (text, agoMin, status, replies, seen) => {
+    db = { seq: 0, reqSeq: 0, session: null, lastReg: null, users: { [DEMO_LOGIN]: { password: DEMO_PASS, created: now() - 40 * 86400e3 } }, requests: [] };
+    const add = (text, agoMin, status, replies) => {
       const id = ++db.reqSeq, created = now() - agoMin * MIN;
-      const req = { id, login: DEMO_LOGIN, text, status, created, sent: created + 1200, closed: status === "closed" ? created + 60 * MIN : null, replies: [], seen: 0, scheduled: [] };
+      const req = { id, login: DEMO_LOGIN, text, status, created, sent: created + 1200, closed: status === "closed" ? created + 90 * MIN : null, replies: [], seen: 0, scheduled: [] };
       for (const [u, n, txt, minAgo, links] of replies)
         req.replies.push({ id: ++db.seq, operator_id: db.seq, operator_username: u, operator_name: n, text: txt, links: JSON.stringify(links || []), media: null, created_at: iso(now() - minAgo * MIN), edited_at: null });
-      req.seen = seen === "all" ? db.seq : seen;
       db.requests.push(req);
+      return req;
     };
-    add("Пуховик TNF 700 · M", 2 * 1440, "closed", []);
-    add("AirPods Pro 2 оригинал, с чеком", 190, "sent", [["apple_msk", "Apple MSK", "Оригинал, запечатанные, чек + гарантия 1 год — 17 990 ₽. Каталог: t.me/apple_msk", 150]]);
-    const before = db.seq;
-    add("Клеш под рост 188", 16, "sent", [
-      ["kles_shop", "Магазин «Клёш»", "Есть клеш 34/36, длина по внутреннему шву 112 см — как раз под 188.\nЦена 4 900 ₽, доставка СДЭК 1–2 дня.\nПишите @kles_shop или звоните +7 (999) 123-45-67", 13],
-      ["denim_avenue", null, "Levi's 517 bootcut, W33 L36 — 6 200 ₽\nФото и замеры: https://denim-avenue.ru/517\nWhatsApp: 8 912 555 44 33", 10],
-      ["olya_vtg", "Оля Винтаж", "Винтажный клеш 90-х, высокая посадка, на рост 186–190 сидит идеально 🔥 3 500 руб. Отдам сегодня, Москва м. Курская", 7, [{ text: "каталог", url: "https://t.me/olya_vintage_shop" }]],
-      [null, "Артём", "Под 188 есть только под заказ, 7–10 дней, 5 400р. Почта для связи: artem.jeans@mail.ru", 4],
-    ], 0);
-    db.requests[db.requests.length - 1].seen = before + 2; // два последних ответа — «новые»
-    db.requests[1].seen = 0;
+    const ice = add("Мороженое пломбир, коробка", 2 * 1440, "closed", [
+      ["icecream_opt", "Холод Опт", "Пломбир ГОСТ, коробка 24 шт — 1 650. Отгрузка с утра.\n+7 905 000-12-34", 2 * 1440 - 20],
+    ]);
+    ice.seen = db.seq;
+    add("iPhone 15 128 ГБ", 190, "sent", [
+      ["apple_store24", "Apple Store 24", "Новый, запечатанный, гарантия год. 69 900. Есть все цвета — пишите @apple_store24", 150],
+    ]);
+    const bananas = add("Бананы 1 кг", 16, "sent", [
+      ["fruit_opt", "Фрукты Опт", "Есть эквадорские, спелые 🍌 140 за кг, от 5 кг — 120.\nДоставка сегодня. Пишите @fruit_opt или звоните +7 (999) 123-45-67", 13],
+      [null, "Ахмед", "Бананы есть, 1 кг — 150. Могу привезти через час.\nWhatsApp: 8 912 555 44 33", 10],
+      ["green_lavka", "Зелёная лавка", "Есть, отдаём коробками и поштучно. Цены на сегодня: Прайс-лист. Доставка от 2 кг.", 7, [{ text: "Прайс-лист", url: "https://green-lavka.shop/price" }]],
+      ["market365_shop", "Маркет 365", "Привет! 1 кг — 130, бэби-бананы — 290. Самовывоз или доставка.\nВесь ассортимент: t.me/market365_catalog", 3],
+    ]);
+    bananas.seen = bananas.replies[1].id; // два последних ответа — «новые»
     save();
   }
 
@@ -102,6 +103,7 @@
   const own = (id) => db.requests.find((r) => r.id === id && r.login === me());
   function need() { if (!me()) throw new E(401, "Нужно войти"); return me(); }
   const findUser = (login) => Object.keys(db.users).find((k) => k.toLowerCase() === String(login).trim().toLowerCase());
+  const daysWord = (d) => (d % 10 === 1 && d % 100 !== 11 ? "день" : d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 12 || d % 100 > 14) ? "дня" : "дней");
 
   function summary(r) {
     materialize(r);
@@ -111,15 +113,15 @@
   }
 
   function handle(method, path, body, query) {
-    if (path === "/api/config") return { brand: "Express", admin_tg: "express_admin", reg_cooldown_days: COOLDOWN_DAYS, max_len: 500 };
+    if (path === "/api/config") return { brand: "Круиз", admin_tg: "kruiz_admin", reg_cooldown_days: COOLDOWN_DAYS, max_len: 500 };
     if (path === "/api/me") return { user: pub(need()) };
     if (path === "/api/register") {
       const login = (body.login || "").trim();
       if (!LOGIN_RE.test(login)) throw new E(400, "Логин: 3–32 символа, латиница, цифры, точка, _ или -");
       if ((body.password || "").length < 6) throw new E(400, "Пароль должен быть не короче 6 символов");
       if (db.lastReg && now() - db.lastReg < COOLDOWN_DAYS * 86400e3) {
-        const days = Math.ceil((db.lastReg + COOLDOWN_DAYS * 86400e3 - now()) / 86400e3);
-        throw new E(429, `С этого IP уже создавали аккаунт. Новая регистрация будет доступна через ${days} ${days === 1 ? "день" : days < 5 ? "дня" : "дней"}. Если это ваш аккаунт — просто войдите.`);
+        const d = Math.ceil((db.lastReg + COOLDOWN_DAYS * 86400e3 - now()) / 86400e3);
+        throw new E(429, `С этого IP уже создавали аккаунт. Новая регистрация будет доступна через ${d} ${daysWord(d)}. Если это ваш аккаунт — просто войдите.`);
       }
       if (findUser(login)) throw new E(409, "Такой логин уже занят");
       db.users[login] = { password: body.password, created: now() };
@@ -152,7 +154,7 @@
       if (text.length < 2) throw new E(400, "Напишите, что ищете");
       if (text.length > 500) throw new E(400, "Слишком длинно — максимум 500 символов");
       const last = db.requests.filter((r) => r.login === login).reduce((m, r) => Math.max(m, r.created), 0);
-      if (now() - last < 5000) throw new E(429, "Не так быстро — новый запрос можно через пару секунд.");
+      if (now() - last < 4000) throw new E(429, "Не так быстро — новый запрос можно через пару секунд.");
       const req = { id: ++db.reqSeq, login, text, status: "pending", created: now(), sent: null, closed: null, replies: [], seen: 0, scheduled: [] };
       scheduleReplies(req);
       db.requests.push(req);
@@ -185,62 +187,56 @@
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
     const raw = typeof input === "string" ? input : input.url;
-    const m = String(raw).match(/(\/api\/[^?#]*)(?:\?([^#]*))?/);
-    if (!m) return realFetch(input, init);
-    const url = { pathname: m[1], searchParams: new URLSearchParams(m[2] || "") };
+    const mm = String(raw).match(/(\/api\/[^?#]*)(?:\?([^#]*))?/);
+    if (!mm) return realFetch(input, init);
     const method = (init.method || "GET").toUpperCase();
     let body = {};
     try { body = init.body ? JSON.parse(init.body) : {}; } catch {}
-    await new Promise((r) => setTimeout(r, 120 + Math.random() * 160)); // как будто сеть
+    await new Promise((r) => setTimeout(r, 120 + Math.random() * 160));
     let status = 200, data;
-    try { data = handle(method, url.pathname, body, url.searchParams); }
+    try { data = handle(method, mm[1], body, new URLSearchParams(mm[2] || "")); }
     catch (e) { if (!(e instanceof E)) throw e; status = e.status; data = { error: e.error }; }
     save();
     return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
   };
 
-  /* --------------------------- плашка демо-режима */
+  /* --------------------------- демо-подсказки (в потоке страницы, ничего не перекрывают) */
   const css = `
-  .demo-pill{position:fixed;left:16px;bottom:16px;z-index:55;max-width:min(360px,calc(100vw - 32px));font:13.5px/1.45 var(--font);
-    background:rgba(17,19,25,.92);backdrop-filter:blur(10px);border:1px solid rgba(200,245,96,.35);border-radius:16px;box-shadow:0 20px 50px -15px rgba(0,0,0,.7);color:var(--text)}
-  .demo-pill summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:700}
-  .demo-pill summary::-webkit-details-marker{display:none}
-  .demo-pill summary b{background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:1px 7px;font-size:12px}
-  .demo-pill summary i{margin-left:auto;color:var(--muted);font-style:normal;font-weight:500}
-  .demo-pill[open] summary i::after{content:" ▾"} .demo-pill:not([open]) summary i::after{content:" ▸"}
-  .demo-pill .db{padding:0 14px 14px;color:#c9cede}
-  .demo-pill .db p{margin:0 0 8px}
-  .demo-pill code{font-family:var(--mono);background:var(--panel-3);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px;color:var(--accent)}
-  .demo-pill .db button{margin-top:4px}
-  .demo-quick{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;margin:0 0 16px;border-radius:14px;
-    background:rgba(139,123,255,.09);border:1px dashed rgba(139,123,255,.4);font-size:14px;color:#d4cfff}
-  .demo-quick .btn{padding:8px 12px;font-size:13px;flex:none}
-  @media (max-width:520px){.demo-pill{left:10px;bottom:10px}}`;
+  .demo-bar{position:relative;z-index:25;background:var(--ink);color:var(--bg);font-size:13.5px;font-weight:700;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+  .demo-bar summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;max-width:1280px;margin:0 auto;min-height:28px}
+  .demo-bar summary::-webkit-details-marker{display:none}
+  .demo-bar summary b{background:var(--sun);color:#fff;border-radius:7px;padding:2px 8px;font-size:11.5px;letter-spacing:.04em}
+  .demo-bar summary u{margin-left:auto;text-decoration:none;opacity:.7;white-space:nowrap}
+  .demo-bar[open] summary u::after{content:" ▴"} .demo-bar:not([open]) summary u::after{content:" ▾"}
+  .demo-bar .db{max-width:1280px;margin:8px auto 4px;display:grid;gap:6px;font-weight:600;opacity:.92}
+  .demo-bar code{font-family:var(--mono);background:color-mix(in srgb,var(--bg) 18%,transparent);border-radius:6px;padding:1px 6px}
+  .demo-bar button{justify-self:start;margin-top:4px;background:var(--bg);color:var(--ink);border:0;border-radius:10px;padding:8px 12px;font-weight:800}
+  .demo-bar ~ .auth .scene-panel{padding-top:18px}
+  .demo-quick{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 12px 12px 14px;margin:0 0 14px;border-radius:16px;background:color-mix(in srgb,var(--sun) 10%,transparent);border:1.5px dashed color-mix(in srgb,var(--sun) 55%,transparent);font-size:14.5px;font-weight:700;color:var(--ink)}
+  .demo-quick .btn{min-height:42px;padding:0 14px;font-size:14px;flex:none;background:var(--sun);color:#fff;border:0}`;
   document.addEventListener("DOMContentLoaded", () => {
     document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
-    document.title = "Express — демо";
-
-    const pill = document.createElement("details");
-    pill.className = "demo-pill";
-    pill.innerHTML = `<summary><b>ДЕМО</b> Telegram не подключён<i>как это</i></summary>
+    const bar = document.createElement("details");
+    bar.className = "demo-bar";
+    bar.innerHTML = `<summary><b>ДЕМО</b><span>Продавцы — имитация</span><u>подробнее</u></summary>
       <div class="db">
-        <p>Продавцов имитирует сам браузер: после отправки запроса 3–4 ответа приходят по одному за 10–30 секунд.</p>
-        <p>Готовый аккаунт: <code>${DEMO_LOGIN}</code> / <code>${DEMO_PASS}</code>. Можно зарегистрироваться — вторая регистрация «с этого IP» упрётся в лимит ${COOLDOWN_DAYS} дней.</p>
-        <p>Код сброса пароля «от админа»: <code>${RESET_CODE}</code></p>
-        <button type="button" class="btn sm" id="demo-reset">Сбросить демо-данные</button>
+        <span>Telegram не подключён: после отправки запроса 3–4 «продавца» отвечают по одному за 5–20 секунд.</span>
+        <span>Готовый аккаунт: <code>${DEMO_LOGIN}</code> / <code>${DEMO_PASS}</code> · код сброса пароля: <code>${RESET_CODE}</code></span>
+        <span>Вторая регистрация в этом браузере упрётся в лимит «1 аккаунт с IP раз в ${COOLDOWN_DAYS} дней».</span>
+        <button type="button" id="demo-reset">Начать демо заново</button>
       </div>`;
-    document.body.append(pill);
-    pill.querySelector("#demo-reset").addEventListener("click", () => {
+    document.body.prepend(bar);
+    bar.querySelector("#demo-reset").addEventListener("click", () => {
       try { localStorage.removeItem(KEY); } catch {}
       seed(); location.hash = ""; location.reload();
     });
 
     const quick = document.createElement("div");
     quick.className = "demo-quick";
-    quick.innerHTML = `<span>Демо: войти как <b>${DEMO_LOGIN}</b> с готовыми ответами продавцов</span><button type="button" class="btn sm">Войти в демо</button>`;
-    const form = document.getElementById("auth-form");
-    form.parentElement.insertBefore(quick, form);
+    quick.innerHTML = `<span>Войти в демо-аккаунт с готовыми ответами</span><button type="button" class="btn">Войти</button>`;
+    document.getElementById("auth-extra").append(quick);
     quick.querySelector("button").addEventListener("click", () => {
+      const form = document.getElementById("auth-form");
       document.querySelector('.seg button[data-mode="login"]').click();
       form.login.value = DEMO_LOGIN; form.password.value = DEMO_PASS;
       form.requestSubmit();
