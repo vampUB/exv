@@ -17,6 +17,8 @@ from app.common.db import Database
 from app.common.keyboards import admin_root_keyboard, express_first_keyboard
 from app.common.texts import EXPRESS_ACK, EXPRESS_NO_CHAT
 from app.common.utils import chat_id_to_api, chat_title, ensure_bot_can_send, h
+from app.common.web_store import WebStore
+from app.express.web_bridge import handle_web_reply, outbox_loop, set_web_deps, web_router
 
 BOT_KEY = "express"
 router = Router(name="express")
@@ -456,6 +458,9 @@ async def operator_reply(message: Message) -> None:
         return
     if not message.reply_to_message or not message.from_user or message.from_user.is_bot:
         return
+    # Реплай на запрос с сайта: ответ сохраняется в базу и показывается покупателю на сайте.
+    if await handle_web_reply(message):
+        return
     mapping = await db.get_express_mapping(message.reply_to_message.message_id)
     if not mapping:
         return
@@ -513,9 +518,17 @@ async def main() -> None:
     await db.init()
     bot = Bot(cfg.express_bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     set_deps(db, cfg.owner_id)
+    store = WebStore(cfg.db_path)
+    await store.init()
+    set_web_deps(store, db, cfg.owner_id, cfg.web_media_dir)
     dp = Dispatcher(storage=MemoryStorage())
+    dp.include_router(web_router)  # раньше основного: иначе /web* в группе съест operator_reply
     dp.include_router(router)
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    outbox = asyncio.create_task(outbox_loop(bot))
+    try:
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        outbox.cancel()
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ from app.common.config import load_config
 from app.common.db import Database
 from app.links.bot import router as links_router, set_deps as set_links_deps
 from app.express.bot import router as express_router, set_deps as set_express_deps
+from app.express.web_bridge import outbox_loop, set_web_deps, web_router
+from app.common.web_store import WebStore
 
 
 async def main() -> None:
@@ -23,14 +25,19 @@ async def main() -> None:
 
     set_links_deps(db, cfg.owner_id)
     set_express_deps(db, cfg.owner_id)
+    store = WebStore(cfg.db_path)
+    await store.init()
+    set_web_deps(store, db, cfg.owner_id, cfg.web_media_dir)
 
     links_dp = Dispatcher(storage=MemoryStorage())
     links_dp.include_router(links_router)
 
     express_dp = Dispatcher(storage=MemoryStorage())
+    express_dp.include_router(web_router)
     express_dp.include_router(express_router)
 
     await asyncio.gather(
+        outbox_loop(express_bot),
         links_dp.start_polling(links_bot, allowed_updates=links_dp.resolve_used_update_types()),
         express_dp.start_polling(express_bot, allowed_updates=express_dp.resolve_used_update_types()),
     )

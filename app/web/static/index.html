@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b0f">
+  <title>Express — продавцы ответят сами</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23c8f560'/%3E%3Cpath d='M36 8 16 36h14l-4 20 22-30H34z' fill='%230a0b0f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css?v=1">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- ============================ AUTH ============================ -->
+  <main id="auth" class="auth" hidden>
+    <section class="hero">
+      <a class="logo" href="/"><span class="logo-mark"></span><span data-brand>Express</span></a>
+      <h1>Напиши, что ищешь.<br><span class="grad">Продавцы ответят сами.</span></h1>
+      <p class="lead">Один запрос улетает сразу всем проверенным продавцам. Ответы с ценами и контактами собираются здесь — звони, пиши в Telegram, сравнивай.</p>
+
+      <div class="demo" aria-hidden="true">
+        <div class="demo-q"><span class="dot-live"></span>Клеш под рост 188</div>
+        <div class="demo-card d1">
+          <div class="ava" style="--h:96">МК</div>
+          <div><b>Магазин «Клёш»</b><p>Есть 34/36, длина 112 — <em>4 900 ₽</em></p>
+            <div class="mini-chips"><span>✈ @kles_shop</span><span>☎ +7 999 …</span></div></div>
+        </div>
+        <div class="demo-card d2">
+          <div class="ava" style="--h:265">DA</div>
+          <div><b>denim_avenue</b><p>Levi's 517, рост 185–190 — <em>6 200 ₽</em></p>
+            <div class="mini-chips"><span>✈ @denim_av</span><span>WhatsApp</span></div></div>
+        </div>
+        <div class="demo-card d3">
+          <div class="ava" style="--h:20">ОВ</div>
+          <div><b>Оля Винтаж</b><p>Винтаж 90-х, под 188 идеально — <em>3 500 ₽</em></p>
+            <div class="mini-chips"><span>✈ @olya_vtg</span></div></div>
+        </div>
+      </div>
+
+      <ol class="steps">
+        <li><b>01</b>Пишешь запрос</li>
+        <li><b>02</b>Продавцы видят его в чате</li>
+        <li><b>03</b>Выбираешь лучший ответ</li>
+      </ol>
+    </section>
+
+    <section class="auth-side">
+      <div class="card auth-card">
+        <!-- вход / регистрация -->
+        <div id="auth-main">
+          <div class="seg" role="tablist">
+            <button type="button" class="on" data-mode="login">Вход</button>
+            <button type="button" data-mode="register">Регистрация</button>
+            <i class="seg-thumb"></i>
+          </div>
+          <h2 id="auth-title">С возвращением</h2>
+          <p class="muted" id="auth-sub">Войдите, чтобы увидеть ответы продавцов.</p>
+          <form id="auth-form" autocomplete="on" novalidate>
+            <label class="field">
+              <input name="login" autocomplete="username" required minlength="3" maxlength="32" placeholder=" " spellcheck="false" autocapitalize="off">
+              <span>Логин</span>
+            </label>
+            <label class="field">
+              <input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder=" ">
+              <span>Пароль</span>
+              <button type="button" class="eye" data-eye aria-label="Показать пароль"></button>
+            </label>
+            <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="hint" id="reg-hint" hidden>
+              <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>
+              <span>Без почты и подтверждений. Один аккаунт с одного IP — раз в <b data-cooldown>7</b> дн.</span>
+            </div>
+            <div class="form-err" id="auth-err" role="alert"></div>
+            <button class="btn primary wide" type="submit"><span id="auth-btn">Войти</span><i class="arrow"></i></button>
+          </form>
+          <button type="button" class="link center" id="forgot-open">Забыли пароль?</button>
+        </div>
+
+        <!-- восстановление -->
+        <div id="auth-reset" hidden>
+          <button type="button" class="back" id="forgot-close">← Назад</button>
+          <h2>Восстановление</h2>
+          <ol class="reset-steps">
+            <li><span>1</span><div>Напишите админу в Telegram и назовите свой логин.
+              <a class="btn tg" id="admin-tg" target="_blank" rel="noopener"><i class="ic-tg"></i><span>Написать админу</span></a></div></li>
+            <li><span>2</span><div>Админ пришлёт одноразовый код. Введите его ниже вместе с новым паролем.</div></li>
+          </ol>
+          <form id="reset-form" novalidate>
+            <label class="field"><input name="login" required placeholder=" " autocomplete="username" spellcheck="false" autocapitalize="off"><span>Логин</span></label>
+            <label class="field"><input name="code" required placeholder=" " maxlength="12" autocomplete="one-time-code" class="mono" spellcheck="false" autocapitalize="characters"><span>Код от админа</span></label>
+            <label class="field"><input name="password" type="password" required minlength="6" placeholder=" " autocomplete="new-password"><span>Новый пароль</span>
+              <button type="button" class="eye" data-eye aria-label="Показать пароль"></button></label>
+            <div class="form-err" id="reset-err" role="alert"></div>
+            <button class="btn primary wide" type="submit">Сменить пароль и войти<i class="arrow"></i></button>
+          </form>
+        </div>
+      </div>
+      <p class="foot muted">Продавцы отвечают из закрытого рабочего чата. Мы не пишем первыми в личку — проверяйте контакты.</p>
+    </section>
+  </main>
+
+  <!-- ============================= APP ============================= -->
+  <div id="app" class="app" hidden>
+    <header class="top">
+      <a class="logo" href="#/"><span class="logo-mark"></span><span data-brand>Express</span></a>
+      <div class="top-right">
+        <span class="live-pill" title="Ответы подгружаются автоматически"><span class="dot-live"></span>онлайн</span>
+        <div class="me"><span class="ava sm" id="me-ava">?</span><span id="me-login"></span>
+          <button class="icon-btn" id="logout" title="Выйти" aria-label="Выйти"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <section class="composer card" id="composer">
+      <form id="ask-form">
+        <label for="ask" class="composer-label">Что ищем?</label>
+        <div class="ask-wrap">
+          <textarea id="ask" rows="1" maxlength="500" placeholder="Например: клеш под рост 188" enterkeyhint="send"></textarea>
+          <button class="btn primary send" type="submit" id="ask-btn"><span>Отправить продавцам</span><i class="arrow"></i></button>
+        </div>
+        <div class="ask-foot">
+          <div class="chips" id="examples"></div>
+          <span class="counter" id="ask-count">0 / 500</span>
+        </div>
+        <div class="form-err" id="ask-err" role="alert"></div>
+      </form>
+    </section>
+
+    <div class="board">
+      <aside class="list card" id="list-pane">
+        <div class="pane-head"><h3>Мои запросы</h3><span class="muted" id="list-count"></span></div>
+        <div id="list" class="list-items"></div>
+      </aside>
+
+      <section class="thread card" id="thread-pane">
+        <div id="thread"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden><img alt=""></div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="boot" id="boot"><span class="logo-mark big"></span></div>
+  <script src="/static/app.js?v=1" defer></script>
+</body>
+</html>

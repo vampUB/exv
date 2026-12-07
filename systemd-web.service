@@ -1,0 +1,12 @@
+[Unit]
+Description=Express web (сайт для покупателей)
+After=network.target
+
+[Service]
+WorkingDirectory=/root/mirrorbot
+ExecStart=/root/mirrorbot/.venv/bin/python -m app.web
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
