@@ -355,7 +355,7 @@ function initApp() {
       ask.value = ""; ask.dispatchEvent(new Event("input"));
       toast("Запрос отправлен продавцам ⚡");
       await refreshList();
-      location.hash = `#/r/${r.id}`;
+      location.hash = `#r-${r.id}`;
     } catch (ex) { $("#ask-err").textContent = ex.message; }
     finally { btn.disabled = false; }
   });
@@ -375,7 +375,7 @@ function initApp() {
 }
 
 function route() {
-  const m = location.hash.match(/^#\/r\/(\d+)/);
+  const m = location.hash.match(/^#r-(\d+)$/);
   const id = m ? Number(m[1]) : null;
   if (id !== state.currentId) {
     state.currentId = id;
@@ -412,7 +412,7 @@ async function loadThread(first = false) {
     const it = state.items.find((x) => x.id === id);
     if (it && it.unread) { it.unread = 0; renderList(); updateTitle(); }
   } catch (ex) {
-    if (ex.status === 404) { toast("Запрос не найден"); location.hash = "#/"; }
+    if (ex.status === 404) { toast("Запрос не найден"); location.hash = ""; }
   }
 }
 
@@ -446,7 +446,7 @@ function renderList() {
     const st = statusOf(r);
     box.append(el("button", {
       class: "req" + (r.id === state.currentId ? " on" : ""),
-      onclick: () => { location.hash = `#/r/${r.id}`; },
+      onclick: () => { location.hash = `#r-${r.id}`; },
     },
       el("div", { class: "req-text" }, r.text),
       el("div", { class: "req-meta" },
@@ -482,7 +482,7 @@ function renderThread() {
   const st = statusOf({ ...r, replies: r.replies.length });
   const head = el("div", { class: "th-head" },
     el("div", { class: "th-top" },
-      el("button", { class: "icon-btn th-back", html: ICON.back, "aria-label": "Назад", onclick: () => { location.hash = "#/"; } }),
+      el("button", { class: "icon-btn th-back", html: ICON.back, "aria-label": "Назад", onclick: () => { location.hash = ""; } }),
       el("span", { class: `status ${st.cls}` }, st.text),
       el("span", { class: "muted", style: { fontSize: "12.5px" } }, "· " + ago(r.created_at)),
     ),
@@ -582,15 +582,32 @@ function offerCard(x, best, fresh, i) {
   return card;
 }
 
+/** Своё окно подтверждения: confirm() блокируют встроенные браузеры и iframe. */
+function askConfirm(title, text, okText = "Да") {
+  return new Promise((resolve) => {
+    const done = (v) => { box.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") done(false); };
+    const box = el("div", { class: "modal", onclick: (e) => { if (e.target === box) done(false); } },
+      el("div", { class: "modal-card card", role: "dialog", "aria-modal": "true" },
+        el("h3", {}, title), el("p", { class: "muted" }, text),
+        el("div", { class: "modal-btns" },
+          el("button", { class: "btn sm", onclick: () => done(false) }, "Отмена"),
+          el("button", { class: "btn sm primary", onclick: () => done(true) }, okText))));
+    document.addEventListener("keydown", onKey);
+    document.body.append(box);
+    box.querySelector(".primary").focus();
+  });
+}
+
 function repeatRequest(text) {
-  location.hash = "#/";
+  location.hash = "";
   const ask = $("#ask");
   ask.value = text; ask.dispatchEvent(new Event("input"));
   setTimeout(() => { ask.focus(); ask.scrollIntoView({ behavior: "smooth", block: "center" }); }, 30);
 }
 
 async function closeRequest(id) {
-  if (!confirm("Закрыть запрос? Новые ответы продавцов по нему больше не придут.")) return;
+  if (!(await askConfirm("Закрыть запрос?", "Новые ответы продавцов по нему больше не придут.", "Закрыть"))) return;
   try {
     await api(`/api/requests/${id}/close`, {});
     toast("Запрос закрыт");
