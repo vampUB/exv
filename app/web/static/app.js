@@ -479,8 +479,18 @@ function initApp() {
   });
 
   $("#me-btn").addEventListener("click", () => openSheet((s, close) => {
+    const cur = getTheme();
+    const pick = el("div", { class: "theme-pick", role: "radiogroup", "aria-label": "Оформление" },
+      ...[["auto", "Авто", "auto"], ["light", "Светлая", "sun"], ["dark", "Тёмная", "moon"]].map(([v, t, icon]) =>
+        el("button", { type: "button", role: "radio", "data-v": v, class: v === cur ? "on" : "", "aria-checked": String(v === cur),
+          onclick: () => {
+            setTheme(v, true);
+            for (const b of pick.children) { const on = b.dataset.v === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
+          } }, ic(icon), t)));
     s.append(
       sheetTop(porthole(state.user.login), state.user.login, `На борту с ${parseDate(state.user.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}`),
+      el("p", { class: "pick-label" }, "Оформление"),
+      pick,
       el("div", { class: "rows" },
         el("button", { class: "row danger", type: "button", onclick: async () => {
           close();
@@ -750,6 +760,21 @@ async function closeRequest(id) {
   } catch (ex) { toast(ex.message); }
 }
 
+/* ------------------------------------------------------------- тема */
+const THEME_KEY = "kruiz-theme";
+function getTheme() { try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : "auto"; } catch { return "auto"; } }
+let themeTimer = null;
+function setTheme(t, animate) {
+  const root = document.documentElement;
+  if (animate) { root.classList.add("theme-anim"); clearTimeout(themeTimer); themeTimer = setTimeout(() => root.classList.remove("theme-anim"), 700); }
+  if (t === "light" || t === "dark") root.dataset.theme = t; else delete root.dataset.theme;
+  try { if (t === "auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch {}
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+    if (!m.dataset.orig) m.dataset.orig = m.content;
+    m.content = t === "dark" ? "#061325" : t === "light" ? "#eaf4ff" : m.dataset.orig;
+  }
+}
+
 /* ------------------------------------------------------------- опрос */
 let pollTimer = null, tick = 0;
 function startPolling() {
@@ -766,6 +791,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
 
 /* ------------------------------------------------------------- старт */
 (async function boot() {
+  setTheme(getTheme(), false);
   initAuth();
   initApp();
   try { state.cfg = { ...state.cfg, ...(await api("/api/config")) }; } catch {}
