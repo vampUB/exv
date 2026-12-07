@@ -1,0 +1,13 @@
+[Unit]
+Description=Links Bot + Express Bot
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/telegram_bots_project
+ExecStart=/opt/telegram_bots_project/.venv/bin/python -m app.run_all
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

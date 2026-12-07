@@ -1,0 +1,13 @@
+[Unit]
+Description=Mirror Hub master bot
+After=network.target
+
+[Service]
+WorkingDirectory=/root/mirrorbot
+ExecStart=/root/mirrorbot/.venv/bin/python -m app.mirror.bot
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
